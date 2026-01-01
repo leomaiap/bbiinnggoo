@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Bingo 90 Local</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;700;900&display=swap');
+        
+        body { 
+            font-family: 'Outfit', sans-serif; 
+            background-color: #f8fafc; 
+            color: #0f172a;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .bingo-grid {
+            display: grid;
+            grid-template-columns: repeat(9, 1fr);
+            gap: 4px;
+        }
+
+        .cell {
+            aspect-ratio: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 8px;
+            font-weight: 800;
+            font-size: 0.9rem;
+            transition: all 0.2s;
+            cursor: pointer;
+            background-color: white;
+            border: 2px solid #e2e8f0;
+        }
+
+        .cell-empty { background-color: #f1f5f9; border-color: transparent; }
+        .cell-marked { 
+            background-color: #2563eb !important; 
+            color: white !important; 
+            border-color: #1e40af !important;
+            transform: scale(0.9);
+            box-shadow: 0 4px 10px rgba(37, 99, 235, 0.3);
+        }
+
+        .ball-drawn {
+            background-color: #2563eb;
+            color: white;
+            border-color: transparent;
+            transform: scale(1.1);
+        }
+
+        @keyframes pulse-ring {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.7); }
+            70% { transform: scale(1); box-shadow: 0 0 0 10px rgba(37, 99, 235, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(37, 99, 235, 0); }
+        }
+
+        .current-ball-anim {
+            animation: pulse-ring 2s infinite;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center p-4">
+
+    <!-- Menu Inicial -->
+    <div id="screen-menu" class="w-full max-w-md flex flex-col items-center justify-center flex-1 py-10">
+        <div class="bg-white p-8 rounded-[3rem] shadow-2xl border border-slate-100 text-center w-full">
+            <div class="text-6xl mb-6">🎰</div>
+            <h1 class="text-4xl font-black mb-2 tracking-tighter">BINGO 90</h1>
+            <p class="text-slate-500 font-medium mb-10 uppercase text-[10px] tracking-widest">Modo Local LAN</p>
+            
+            <div class="space-y-4">
+                <button onclick="ui.showHost()" class="w-full bg-slate-900 hover:bg-black text-white p-5 rounded-2xl flex items-center gap-4 transition-all active:scale-95">
+                    <div class="bg-slate-800 p-2 rounded-xl text-blue-400">
+                        <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 6V4m0 2a2 2 0 1 0 0 4m0-4a2 2 0 1 1 0 4m-6 8a2 2 0 1 0 0-4m0 4a2 2 0 1 1 0-4m0 4v2m0-6V4m12 12a2 2 0 1 0 0-4m0 4a2 2 0 1 1 0-4m0 4v2m0-6V4"/></svg>
+                    </div>
+                    <div class="text-left">
+                        <p class="font-bold leading-none">Ser o Host</p>
+                        <p class="text-[10px] opacity-60">Sorteie no ecrã principal.</p>
+                    </div>
+                </button>
+
+                <button onclick="ui.showPlayer()" class="w-full bg-blue-600 hover:bg-blue-700 text-white p-5 rounded-2xl flex items-center gap-4 transition-all active:scale-95 shadow-xl shadow-blue-100">
+                    <div class="bg-blue-500 p-2 rounded-xl text-white">
+                        <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5.586a1 1 0 0 1 .707.293l5.414 5.414a1 1 0 0 1 .293.707V19a2 2 0 0 1-2 2Z"/></svg>
+                    </div>
+                    <div class="text-left">
+                        <p class="font-bold leading-none">Ter Cartela</p>
+                        <p class="text-[10px] text-blue-100">Gere a sua cartela única.</p>
+                    </div>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Interface Host (Globo) -->
+    <div id="screen-host" class="hidden w-full max-w-5xl flex flex-col gap-6">
+        <header class="flex justify-between items-center bg-white p-4 rounded-2xl shadow-sm">
+            <h2 class="font-black text-xl text-slate-800">GLOBO OFICIAL</h2>
+            <button onclick="location.reload()" class="bg-slate-100 p-2 rounded-xl text-slate-400">Sair</button>
+        </header>
+
+        <div class="grid lg:grid-cols-12 gap-6">
+            <!-- Esquerda: Sorteador e QR -->
+            <div class="lg:col-span-4 space-y-6">
+                <div class="bg-white rounded-[2.5rem] p-8 shadow-xl text-center border border-slate-50">
+                    <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-6">Bola Atual</p>
+                    <div id="host-display" class="w-40 h-40 rounded-full bg-slate-50 border-[10px] border-blue-600 flex items-center justify-center text-7xl font-black text-slate-900 mx-auto mb-8 shadow-inner">--</div>
+                    <button onclick="game.draw()" id="btn-draw" class="w-full bg-blue-600 hover:bg-blue-700 text-white py-5 rounded-3xl font-black text-xl shadow-lg shadow-blue-100 active:scale-95">SORTEAR BOLA</button>
+                    
+                    <div class="flex items-center gap-2 mt-4 justify-center bg-slate-50 p-2 rounded-xl">
+                        <input type="checkbox" id="voice-toggle" class="w-4 h-4 accent-blue-600" checked>
+                        <label for="voice-toggle" class="text-xs font-bold text-slate-500">Anunciar voz</label>
+                    </div>
+                </div>
+
+                <!-- Painel de Partilha (QR Code) -->
+                <div class="bg-white rounded-[2.5rem] p-6 shadow-xl text-center border border-slate-50">
+                    <p class="text-[10px] font-black text-slate-400 uppercase mb-4">Convidar Jogadores</p>
+                    <div id="qr-container" class="bg-white p-3 rounded-2xl border-2 border-slate-100 inline-block mb-3">
+                        <!-- QR Code Gerado Aqui -->
+                    </div>
+                    <p class="text-[9px] text-slate-400 px-4 leading-relaxed font-medium">Os jogadores devem estar no mesmo Wi-Fi para aceder a este link.</p>
+                </div>
+            </div>
+
+            <!-- Direita: Tabela Geral -->
+            <div class="lg:col-span-8 bg-white rounded-[2.5rem] p-8 shadow-xl border border-slate-50">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="font-black text-slate-800 uppercase text-xs tracking-widest">Painel de Acompanhamento</h3>
+                    <div class="flex gap-4 text-[10px] font-bold">
+                        <span class="text-blue-600">Sorteados: <span id="host-drawn-count">0</span></span>
+                        <span class="text-slate-300">Restam: <span id="host-left-count">90</span></span>
+                    </div>
+                </div>
+                <div id="host-grid" class="grid grid-cols-6 sm:grid-cols-10 gap-2">
+                    <!-- Gerado JS -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Interface Jogador (Cartela) -->
+    <div id="screen-player" class="hidden w-full max-w-2xl flex flex-col gap-6">
+        <header class="flex justify-between items-center bg-white p-4 rounded-2xl shadow-sm">
+            <h2 class="font-black text-xl text-slate-800">MINHA CARTELA</h2>
+            <button onclick="game.newCard()" class="text-blue-600 font-bold text-xs bg-blue-50 px-4 py-2 rounded-xl">Trocar</button>
+        </header>
+
+        <div class="bg-white rounded-[3rem] p-6 md:p-8 shadow-2xl border border-white">
+            <div id="player-card" class="bingo-grid mb-8">
+                <!-- Gerado JS -->
+            </div>
+
+            <div class="text-center space-y-4">
+                <button onclick="ui.bingo()" class="w-full bg-orange-500 hover:bg-orange-600 text-white py-6 rounded-3xl font-black text-2xl shadow-lg shadow-orange-100 active:scale-95">BINGO!</button>
+                <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Marque os números que o Host anunciar</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Bingo -->
+    <div id="modal-bingo" class="fixed inset-0 bg-slate-900/90 backdrop-blur-sm hidden items-center justify-center p-6 z-50">
+        <div class="bg-white rounded-[3rem] p-10 max-w-sm w-full text-center">
+            <div class="text-7xl mb-4">🎉</div>
+            <h3 class="text-4xl font-black text-slate-900 mb-2 tracking-tighter">BINGO!</h3>
+            <p class="text-slate-500 font-medium mb-8">Parabéns! Gritou com sucesso.</p>
+            <button onclick="document.getElementById('modal-bingo').classList.add('hidden')" class="w-full bg-slate-900 text-white py-4 rounded-2xl font-black">Continuar Jogo</button>
+        </div>
+    </div>
+
+    <script>
+        const game = {
+            drawn: [],
+            card: [],
+            marked: [],
+            synth: window.speechSynthesis,
+
+            initHost() {
+                const grid = document.getElementById('host-grid');
+                grid.innerHTML = '';
+                for(let i=1; i<=90; i++) {
+                    const el = document.createElement('div');
+                    el.id = `host-num-${i}`;
+                    el.className = "aspect-square flex items-center justify-center bg-slate-50 rounded-xl text-sm font-black text-slate-300 border-2 border-slate-100 transition-all";
+                    el.textContent = i;
+                    grid.appendChild(el);
+                }
+                this.drawn = [];
+                this.updateHostUI();
+                this.generateQR();
+            },
+
+            generateQR() {
+                const url = window.location.href;
+                const qrImg = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(url)}`;
+                document.getElementById('qr-container').innerHTML = `<img src="${qrImg}" class="w-32 h-32" alt="QR Code">`;
+            },
+
+            draw() {
+                if(this.drawn.length >= 90) return;
+                let n;
+                do { n = Math.floor(Math.random() * 90) + 1; } while(this.drawn.includes(n));
+                this.drawn.push(n);
+                this.updateHostUI(n);
+                this.speak(n);
+            },
+
+            updateHostUI(last) {
+                if(last) {
+                    const display = document.getElementById('host-display');
+                    display.textContent = last;
+                    const cell = document.getElementById(`host-num-${last}`);
+                    cell.classList.add('ball-drawn', 'current-ball-anim');
+                }
+                document.getElementById('host-drawn-count').textContent = this.drawn.length;
+                document.getElementById('host-left-count').textContent = 90 - this.drawn.length;
+            },
+
+            speak(n) {
+                if(document.getElementById('voice-toggle').checked && this.synth) {
+                    this.synth.cancel();
+                    const utter = new SpeechSynthesisUtterance(n.toString());
+                    utter.lang = 'pt-PT';
+                    this.synth.speak(utter);
+                }
+            },
+
+            newCard() {
+                const card = Array(3).fill(null).map(() => Array(9).fill(null));
+                const cols = [[1,9],[10,19],[20,29],[30,39],[40,49],[50,59],[60,69],[70,79],[80,90]];
+                const used = new Set();
+
+                for(let r=0; r<3; r++) {
+                    const positions = [];
+                    while(positions.length < 5) {
+                        const c = Math.floor(Math.random() * 9);
+                        if(!positions.includes(c)) positions.push(c);
+                    }
+                    positions.forEach(c => {
+                        let n;
+                        do { n = Math.floor(Math.random() * (cols[c][1]-cols[c][0]+1)) + cols[c][0]; } while(used.has(n));
+                        used.add(n);
+                        card[r][c] = n;
+                    });
+                }
+                this.card = card;
+                this.marked = [];
+                this.renderCard();
+            },
+
+            renderCard() {
+                const container = document.getElementById('player-card');
+                container.innerHTML = '';
+                this.card.forEach(row => {
+                    row.forEach(num => {
+                        const cell = document.createElement('div');
+                        cell.className = `cell ${num === null ? 'cell-empty' : ''} ${this.marked.includes(num) ? 'cell-marked' : ''}`;
+                        cell.textContent = num || '';
+                        if(num) cell.onclick = () => {
+                            if(this.marked.includes(num)) this.marked = this.marked.filter(x => x !== num);
+                            else this.marked.push(num);
+                            this.renderCard();
+                        };
+                        container.appendChild(cell);
+                    });
+                });
+            }
+        };
+
+        const ui = {
+            showHost() {
+                document.getElementById('screen-menu').classList.add('hidden');
+                document.getElementById('screen-host').classList.remove('hidden');
+                game.initHost();
+            },
+            showPlayer() {
+                document.getElementById('screen-menu').classList.add('hidden');
+                document.getElementById('screen-player').classList.remove('hidden');
+                game.newCard();
+            },
+            bingo() {
+                document.getElementById('modal-bingo').classList.remove('hidden');
+            }
+        };
+    </script>
+</body>
+</html>
+
